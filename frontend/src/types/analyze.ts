@@ -159,3 +159,52 @@ export interface AnalyzeResponse {
 export interface AnalyzeApiError {
   detail: string;
 }
+
+export type AppMode = 'endpoint' | 'spec';
+
+// --- Phase 7: OpenAPI / Swagger spec scanner ---
+
+export type EndpointStatus = 'healthy' | 'warning' | 'critical';
+
+export interface SpecParameter {
+  name: string;
+  in_: string;
+  required: boolean;
+  schema_type: string | null;
+  description: string | null;
+}
+
+export interface SpecScanEndpoint {
+  method: string;
+  path: string;
+  operation_id: string | null;
+  summary: string | null;
+  description: string | null;
+  tags: string[];
+  parameters: SpecParameter[];
+  responses: Record<string, string>;
+  health_score: number;
+  security_score: number;
+  quality_score: number;
+  status: EndpointStatus;
+  issues: HealthIssue[];
+}
+
+export interface SpecSummary {
+  total_endpoints: number;
+  healthy: number;
+  warnings: number;
+  critical: number;
+  average_health: number;
+  tag_breakdown: Record<string, number>;
+  truncated: boolean;
+}
+
+export interface SpecScanResponse {
+  version: string;
+  title: string;
+  api_version: string | null;
+  summary: SpecSummary;
+  endpoints: SpecScanEndpoint[];
+  ai_review: AIReview | null;
+}

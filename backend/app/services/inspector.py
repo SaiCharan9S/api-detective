@@ -267,10 +267,14 @@ def inspect_response(
     response: AnalyzeResponse,
     *,
     url: str = "",
+    include_ai: bool = True,
 ) -> AnalyzeResponse:
     """Return ``response`` enriched with the Phase 2 inspector fields.
 
     The original fields are kept untouched so the existing UI keeps working.
+    When ``include_ai`` is False the per-response Ollama call is skipped; this
+    is used by the OpenAPI scanner which runs the inspector once per endpoint
+    and issues a single API-wide AI review at the end.
     """
     performance = _compute_performance(response)
     headers_insight = _compute_headers_insight(response)
@@ -284,25 +288,26 @@ def inspect_response(
     if url:
         security = analyze_security(url=url, headers=response.headers, body=response.body)
     quality = analyze_quality(body=response.body, status_code=response.status_code)
-    # AI review runs after all deterministic analyzers. It is best-effort
-    # and must never break the main analysis path.
-    try:
-        ai_review = generate_ai_review(
-            response.model_copy(
-                update={
-                    "performance": performance,
-                    "headers_insight": headers_insight,
-                    "response_insight": response_insight,
-                    "endpoint_info": endpoint_info,
-                    "health_score": health_score,
-                    "issues": issues,
-                    "security": security,
-                    "quality": quality,
-                }
+    if include_ai:
+        # AI review runs after all deterministic analyzers. It is best-effort
+        # and must never break the main analysis path.
+        try:
+            ai_review = generate_ai_review(
+                response.model_copy(
+                    update={
+                        "performance": performance,
+                        "headers_insight": headers_insight,
+                        "response_insight": response_insight,
+                        "endpoint_info": endpoint_info,
+                        "health_score": health_score,
+                        "issues": issues,
+                        "security": security,
+                        "quality": quality,
+                    }
+                )
             )
-        )
-    except Exception:  # noqa: BLE001 - defensive guard around the AI path
-        ai_review = None
+        except Exception:  # noqa: BLE001 - defensive guard around the AI path
+            ai_review = None
 
     # Build a new instance so we never mutate the caller's object.
     return response.model_copy(

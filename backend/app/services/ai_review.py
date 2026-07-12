@@ -241,3 +241,138 @@ def generate_ai_review(response: AnalyzeResponse) -> AIReview | None:
         log.warning("Failed to parse AI review output (truncated=%s)", len(text) < 5)
         return None
     return review
+
+
+# --- API-wide review (OpenAPI scanner) --------------------------------------
+
+
+def _compact_endpoint_for_prompt(endpoint) -> dict[str, Any]:
+    """Compress a per-endpoint analysis down to the fields the AI actually needs."""
+    top_issues = [
+        {"severity": i.severity.value, "title": i.title}
+        for i in endpoint.issues[:4]
+    ]
+    return {
+        "method": endpoint.method.upper(),
+        "path": endpoint.path,
+        "status": endpoint.status,
+        "health_score": endpoint.health_score,
+        "security_score": endpoint.security_score,
+        "quality_score": endpoint.quality_score,
+        "tags": list(endpoint.tags),
+        "top_issues": top_issues,
+    }
+
+
+def _build_api_prompt(
+    spec_version: str,
+    title: str,
+    summary: dict[str, Any],
+    endpoints: list[dict[str, Any]],
+) -> str:
+    """Prompt for a single API-wide review of an OpenAPI spec."""
+    findings_json = json.dumps(
+        {
+            "spec_version": spec_version,
+            "title": title,
+            "summary": summary,
+            "endpoints": endpoints,
+        },
+        indent=2,
+    )
+    return (
+        "You are an API quality reviewer. You will be given a JSON object that\n"
+        "contains ONLY the findings produced by a static analyzer of an\n"
+        "OpenAPI/Swagger spec. Your job is to write a short, honest API-wide\n"
+        "review.\n"
+        "\n"
+        "Hard rules:\n"
+        " 1. Use ONLY facts present in the JSON. Never invent endpoints,\n"
+        "    scores, or values that are not in the JSON.\n"
+        " 2. Reference specific endpoints or tags when making claims.\n"
+        " 3. Be concise. Each item in a list should be one short sentence.\n"
+        " 4. If a section has no findings, return an empty list. Do not pad\n"
+        "    with generic advice.\n"
+        "\n"
+        "Return a JSON object with EXACTLY these keys, in this order:\n"
+        '  "summary":           a 2-4 sentence executive summary,\n'
+        '  "strengths":         list of short strings,\n'
+        '  "weaknesses":        list of short strings,\n'
+        '  "recommendations":   list of short strings (mix of security,\n'
+        "                        performance, and API design guidance),\n"
+        '  "priority_fixes":    list of short strings ordered by impact,\n'
+        "                        most important first.\n"
+        "\n"
+        "Output ONLY the JSON. No prose, no markdown code fences, no comments.\n"
+        "\n"
+        "Analyzer findings (JSON):\n"
+        f"{findings_json}\n"
+    )
+
+
+def generate_api_review(
+    *,
+    spec_version: str,
+    title: str,
+    summary,  # SpecSummary (avoiding a circular import)
+    analyses: list,  # list[EndpointAnalysis]
+) -> AIReview | None:
+    """Run a single API-wide review of an OpenAPI spec.
+
+    Returns ``None`` if Ollama is unavailable or the response cannot be parsed.
+    """
+    # Cap the number of endpoints we send to keep the prompt under budget for
+    # small Ollama models. We always include the lowest-scoring endpoints.
+    ranked = sorted(analyses, key=lambda a: a.health_score)
+    compact: list[dict[str, Any]] = [_compact_endpoint_for_prompt(a) for a in ranked[:60]]
+    if len(analyses) > len(compact):
+        # Add a marker so the AI knows there are more.
+        compact.append(
+            {
+                "_note": f"+{len(analyses) - len(compact)} more endpoints not shown",
+            }
+        )
+
+    summary_dict: dict[str, Any] = {
+        "total_endpoints": summary.total_endpoints,
+        "healthy": summary.healthy,
+        "warnings": summary.warnings,
+        "critical": summary.critical,
+        "average_health": summary.average_health,
+        "tag_breakdown": dict(summary.tag_breakdown),
+    }
+
+    prompt = _build_api_prompt(spec_version, title, summary_dict, compact)
+
+    try:
+        client = Client(host=settings.ollama_host)
+        result = client.generate(
+            model=settings.ollama_model,
+            prompt=prompt,
+            stream=False,
+            options={
+                "temperature": 0.2,
+                "num_predict": settings.ai_max_tokens,
+            },
+        )
+    except (httpx.ConnectError, httpx.TimeoutException, ConnectionError, OSError) as exc:
+        log.warning("Ollama unavailable (api review): %s", exc)
+        return None
+    except ResponseError as exc:
+        log.warning("Ollama response error (api review): %s", exc)
+        return None
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Ollama unexpected error (api review): %s", exc)
+        return None
+
+    text: str = ""
+    if isinstance(result, dict):
+        text = result.get("response", "") or ""
+    else:
+        text = getattr(result, "response", "") or ""
+
+    review = _parse_review(text)
+    if review is None:
+        log.warning("Failed to parse API-wide AI review output (truncated=%s)", len(text) < 5)
+        return None
+    return review

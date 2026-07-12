@@ -26,5 +26,10 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 60.0
     ai_max_tokens: int = 1500
 
+    # --- OpenAPI scanner ---
+    # Safety cap on the number of endpoints parsed from a single spec so a
+    # malicious 100k-endpoint document cannot pin a worker for minutes.
+    openapi_max_endpoints: int = 500
+
 
 settings = Settings()
