@@ -208,3 +208,42 @@ export interface SpecScanResponse {
   endpoints: SpecScanEndpoint[];
   ai_review: AIReview | null;
 }
+
+// --- Phase 8: API Test Generator ---
+
+export type TestCategory =
+  | 'positive'
+  | 'negative'
+  | 'boundary'
+  | 'security'
+  | 'performance'
+  | 'authentication';
+
+export type TestFormat = 'pytest' | 'postman' | 'jest' | 'restassured';
+
+export interface TestCase {
+  name: string;
+  category: TestCategory;
+  description: string;
+  expected_status: number | null;
+  request_hint: Record<string, unknown>;
+}
+
+export interface TestPlan {
+  endpoint_method: string;
+  endpoint_path: string;
+  operation_id: string | null;
+  cases: TestCase[];
+}
+
+export interface GeneratedFile {
+  format: TestFormat;
+  filename: string;
+  language: string;
+  content: string;
+}
+
+export interface TestGenerationResponse {
+  plan: TestPlan;
+  files: GeneratedFile[];
+}

@@ -3,6 +3,7 @@ import { InsightCard, StatTile } from '../InsightCard';
 import { Markdown } from '../Markdown';
 import { SecuritySection } from '../SecuritySection';
 import { QualitySection } from '../QualitySection';
+import { EndpointTestsSection } from './EndpointTestsSection';
 import { AlertIcon, CheckIcon, XIcon } from '../icons';
 import {
   tierForSeverity,
@@ -364,6 +365,9 @@ export function EndpointDetailPanel({ endpoint, onClose, security, quality }: En
           {/* Reused analyzer cards */}
           {security && <SecuritySection result={synthesized} />}
           {quality && <QualitySection result={synthesized} />}
+
+          {/* Phase 8: Generated tests (always shown) */}
+          <EndpointTestsSection endpoint={endpoint} />
         </div>
       </div>
     </aside>

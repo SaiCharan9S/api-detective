@@ -100,3 +100,56 @@ class SpecScanResponse(BaseModel):
     endpoints: list[EndpointAnalysis]
     # The API-wide AI review. None when Ollama is unavailable / model missing.
     ai_review: Any | None = None
+
+
+# --- Phase 8: API Test Generator --------------------------------------------
+
+
+class TestCase(BaseModel):
+    """A single abstract test case in the plan."""
+
+    name: str
+    category: str  # "positive" | "negative" | "boundary" | "security" | "performance" | "authentication"
+    description: str
+    expected_status: int | None = None
+    # Optional render-time hint: small dict with method/url/headers/params/body
+    # for the case. Only the renderers consume this; the UI uses the abstract
+    # fields above.
+    request_hint: dict[str, Any] = Field(default_factory=dict)
+
+
+class TestPlan(BaseModel):
+    """The 7-case test plan for one endpoint."""
+
+    endpoint_method: str
+    endpoint_path: str
+    operation_id: str | None = None
+    cases: list[TestCase]
+
+
+class GeneratedFile(BaseModel):
+    """A single rendered test artifact."""
+
+    format: str  # "pytest" | "postman" | "jest" | "restassured"
+    filename: str
+    language: str  # "python" | "json" | "javascript" | "java"
+    content: str
+
+
+class TestGenerationResponse(BaseModel):
+    """Response payload for the /generate-tests endpoint."""
+
+    plan: TestPlan
+    files: list[GeneratedFile]
+
+
+class TestGenerationRequest(BaseModel):
+    """Incoming request body for the /generate-tests endpoint.
+
+    The endpoint payload is sent as a JSON object that matches the shape of
+    ``ParsedEndpoint`` (the dashboard already has it in this form).
+    """
+
+    endpoint: dict[str, Any] = Field(
+        ..., description="The parsed endpoint as a JSON object."
+    )
