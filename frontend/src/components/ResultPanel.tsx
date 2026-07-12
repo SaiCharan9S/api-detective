@@ -5,6 +5,8 @@ import { HeadersTable } from './HeadersTable';
 import { BodyView } from './BodyView';
 import { SecuritySection } from './SecuritySection';
 import { QualitySection } from './QualitySection';
+import { AIReviewSection } from './AIReviewSection';
+import { Tabs } from './Tabs';
 import { formatBytes, formatMs, statusBadgeColor } from '../utils/format';
 import {
   healthScoreLabel,
@@ -16,6 +18,7 @@ import {
 import {
   AlertIcon,
   BoltIcon,
+  BrainIcon,
   CheckIcon,
   CodeIcon,
   FlagIcon,
@@ -77,6 +80,94 @@ export function ResultPanel({ result }: ResultPanelProps) {
         </div>
       )}
 
+      <Tabs
+        tabs={[
+          { id: 'overview', label: 'Overview', icon: <GaugeIcon size={16} /> },
+          { id: 'security', label: 'Security', icon: <ShieldIcon size={16} /> },
+          { id: 'quality', label: 'API Quality', icon: <SparkleIcon size={16} /> },
+          {
+            id: 'ai',
+            label: 'AI Review',
+            icon: <BrainIcon size={16} />,
+            badge:
+              result.ai_review === undefined
+                ? null
+                : result.ai_review === null
+                  ? (
+                      <span className="ml-1 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200 ring-1 ring-inset ring-amber-500/40">
+                        unavailable
+                      </span>
+                    )
+                  : (
+                      <span className="ml-1 inline-flex items-center rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-500/40">
+                        new
+                      </span>
+                    ),
+          },
+        ]}
+      >
+        {(activeId) => {
+          if (activeId === 'security') {
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3 px-1">
+                  <span
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/30"
+                    aria-hidden
+                  >
+                    <ShieldIcon size={18} />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-semibold text-ink-50">Security</h2>
+                    <p className="text-xs text-ink-400">HTTPS, headers, CORS, technology leaks and sensitive data.</p>
+                  </div>
+                </div>
+                <SecuritySection result={result} />
+              </div>
+            );
+          }
+          if (activeId === 'quality') {
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3 px-1">
+                  <span
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-200 ring-1 ring-inset ring-violet-500/30"
+                    aria-hidden
+                  >
+                    <SparkleIcon size={18} />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-semibold text-ink-50">API Quality</h2>
+                    <p className="text-xs text-ink-400">Pagination, naming, validation, duplicates, status and error structure.</p>
+                  </div>
+                </div>
+                <QualitySection result={result} />
+              </div>
+            );
+          }
+          if (activeId === 'ai') {
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3 px-1">
+                  <span
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-200 ring-1 ring-inset ring-violet-500/30"
+                    aria-hidden
+                  >
+                    <BrainIcon size={18} />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-semibold text-ink-50">AI Review</h2>
+                    <p className="text-xs text-ink-400">
+                      Generated locally by Ollama from the analyzer findings.
+                    </p>
+                  </div>
+                </div>
+                <AIReviewSection result={result} />
+              </div>
+            );
+          }
+          return (
+            <div className="flex flex-col gap-6">
       {/* Top row: Health Score gauge (full width on mobile, centered in its grid cell) */}
       <div className="grid grid-cols-1 gap-4">
         <InsightCard
@@ -318,43 +409,13 @@ export function ResultPanel({ result }: ResultPanelProps) {
         )}
       </InsightCard>
 
-      {/* Security section — Phase 3 inspector output */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3 px-1">
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/30"
-            aria-hidden
-          >
-            <ShieldIcon size={18} />
-          </span>
-          <div>
-            <h2 className="text-lg font-semibold text-ink-50">Security</h2>
-            <p className="text-xs text-ink-400">HTTPS, headers, CORS, technology leaks and sensitive data.</p>
-          </div>
-        </div>
-        <SecuritySection result={result} />
-      </div>
-
-      {/* API Quality section — Phase 4 inspector output */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3 px-1">
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-200 ring-1 ring-inset ring-violet-500/30"
-            aria-hidden
-          >
-            <SparkleIcon size={18} />
-          </span>
-          <div>
-            <h2 className="text-lg font-semibold text-ink-50">API Quality</h2>
-            <p className="text-xs text-ink-400">Pagination, naming, validation, duplicates, status and error structure.</p>
-          </div>
-        </div>
-        <QualitySection result={result} />
-      </div>
-
       {/* Backwards-compatible raw views (Phase 1) */}
       <HeadersTable headers={result.headers} />
       <BodyView body={result.body} contentType={result.content_type} />
+            </div>
+          );
+        }}
+      </Tabs>
     </section>
   );
 }

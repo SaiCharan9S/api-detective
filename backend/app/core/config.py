@@ -16,5 +16,15 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
+    # --- AI review (Ollama) ---
+    # Default model name. Users with the requested model installed can set
+    # ``OLLAMA_MODEL=MiniMax M3`` in their .env file. The application makes
+    # no assumption that any specific model is present — it surfaces the
+    # error gracefully if the model cannot be reached.
+    ollama_model: str = "MiniMax M3"
+    ollama_host: str = "http://localhost:11434"
+    ai_timeout_seconds: float = 60.0
+    ai_max_tokens: int = 1500
+
 
 settings = Settings()

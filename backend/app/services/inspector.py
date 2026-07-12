@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from app.models.analyze import (
+    AIReview,
     AnalyzeResponse,
     EndpointInfo,
     HealthIssue,
@@ -14,6 +15,7 @@ from app.models.analyze import (
     SecurityInsight,
     Severity,
 )
+from app.services.ai_review import generate_ai_review
 from app.services.quality import analyze_quality
 from app.services.security import analyze_security
 
@@ -278,9 +280,29 @@ def inspect_response(
     health_score = _score_from_insights(performance, issues)
     security: SecurityInsight | None = None
     quality: QualityInsight | None = None
+    ai_review: AIReview | None = None
     if url:
         security = analyze_security(url=url, headers=response.headers, body=response.body)
     quality = analyze_quality(body=response.body, status_code=response.status_code)
+    # AI review runs after all deterministic analyzers. It is best-effort
+    # and must never break the main analysis path.
+    try:
+        ai_review = generate_ai_review(
+            response.model_copy(
+                update={
+                    "performance": performance,
+                    "headers_insight": headers_insight,
+                    "response_insight": response_insight,
+                    "endpoint_info": endpoint_info,
+                    "health_score": health_score,
+                    "issues": issues,
+                    "security": security,
+                    "quality": quality,
+                }
+            )
+        )
+    except Exception:  # noqa: BLE001 - defensive guard around the AI path
+        ai_review = None
 
     # Build a new instance so we never mutate the caller's object.
     return response.model_copy(
@@ -293,5 +315,6 @@ def inspect_response(
             "issues": issues,
             "security": security,
             "quality": quality,
+            "ai_review": ai_review,
         }
     )

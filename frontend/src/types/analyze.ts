@@ -123,6 +123,14 @@ export interface QualityInsight {
   issues: HealthIssue[];
 }
 
+export interface AIReview {
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  recommendations: string[];
+  priority_fixes: string[];
+}
+
 export interface AnalyzeResponse {
   // --- Phase 1: raw capture (unchanged) ---
   status_code: number;
@@ -145,6 +153,7 @@ export interface AnalyzeResponse {
   // --- Phase 3: security inspector output ---
   security?: SecurityInsight;
   quality?: QualityInsight;
+  ai_review?: AIReview | null;
 }
 
 export interface AnalyzeApiError {

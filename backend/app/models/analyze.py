@@ -167,6 +167,21 @@ class QualityInsight(BaseModel):
     issues: list[HealthIssue] = Field(default_factory=list)
 
 
+class AIReview(BaseModel):
+    """AI-generated review of the analyzed endpoint.
+
+    All fields are lists of *strings* the model produced from the inspector
+    findings. When the AI service is unavailable the entire ``ai_review`` is
+    ``None`` and the frontend renders a fallback panel.
+    """
+
+    summary: str = ""
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    priority_fixes: list[str] = Field(default_factory=list)
+
+
 class AnalyzeResponse(BaseModel):
     """Response payload returned by the analyze endpoint.
 
@@ -197,3 +212,4 @@ class AnalyzeResponse(BaseModel):
     issues: list[HealthIssue] = Field(default_factory=list)
     security: SecurityInsight | None = None
     quality: QualityInsight | None = None
+    ai_review: AIReview | None = None
