@@ -2,6 +2,14 @@
 
 FastAPI service that probes any public API endpoint and returns status, headers, timing and body.
 
+Requires Python 3.14. Install with:
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate   # or .venv\Scripts\activate on Windows
+pip install -r requirements.txt
+```
+
 ## Run
 
 ```bash

@@ -14,7 +14,7 @@ Phase 1 of API Detective: paste any API URL and inspect the response in real tim
 
 ```
 api-detective/
-├── backend/      # FastAPI service (Python 3.13)
+├── backend/      # FastAPI service (Python 3.14)
 └── frontend/     # React + TypeScript + Vite + Tailwind dashboard
 ```
 
