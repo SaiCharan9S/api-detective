@@ -1,13 +1,42 @@
 import { useMemo } from 'react';
-import { ResultCard } from './ResultCard';
+import { InsightCard, StatTile } from './InsightCard';
+import { HealthGauge } from './HealthGauge';
 import { HeadersTable } from './HeadersTable';
 import { BodyView } from './BodyView';
-import { formatBytes, formatMs } from '../utils/format';
-import { healthScoreClasses, healthScoreLabel, severityBadgeClasses } from '../utils/severity';
-import type { AnalyzeResponse } from '../types/analyze';
+import { formatBytes, formatMs, statusBadgeColor } from '../utils/format';
+import {
+  healthScoreLabel,
+  severityBadgeClasses,
+  tierForScore,
+  tierForSeverity,
+  tierStyle,
+} from '../utils/severity';
+import {
+  AlertIcon,
+  BoltIcon,
+  CheckIcon,
+  CodeIcon,
+  FlagIcon,
+  GaugeIcon,
+  LinkIcon,
+  ServerIcon,
+  XIcon,
+} from './icons';
+import type { AnalyzeResponse, HealthIssue, Severity } from '../types/analyze';
 
 interface ResultPanelProps {
   result: AnalyzeResponse;
+}
+
+function severityIcon(severity: Severity) {
+  switch (severity) {
+    case 'High':
+      return <XIcon size={16} />;
+    case 'Medium':
+      return <AlertIcon size={16} />;
+    case 'Low':
+      return <CheckIcon size={16} />;
+  }
 }
 
 export function ResultPanel({ result }: ResultPanelProps) {
@@ -22,8 +51,19 @@ export function ResultPanel({ result }: ResultPanelProps) {
 
   const safePerformanceScore = performance?.performance_score ?? null;
   const safeHealthScore = health_score ?? null;
-  const safeIssues = useMemo(() => issues ?? [], [issues]);
+  const safeIssues = useMemo<HealthIssue[]>(() => issues ?? [], [issues]);
   const missingHeaders = headers_insight?.missing_headers ?? [];
+
+  const issueCounts = useMemo(() => {
+    const counts: Record<Severity, number> = { High: 0, Medium: 0, Low: 0 };
+    for (const issue of safeIssues) counts[issue.severity] += 1;
+    return counts;
+  }, [safeIssues]);
+
+  const performanceTier = tierForScore(safePerformanceScore);
+  const healthTier = tierForScore(safeHealthScore);
+  const issuesTier: 'good' | 'warning' | 'problem' =
+    issueCounts.High > 0 ? 'problem' : issueCounts.Medium > 0 ? 'warning' : 'good';
 
   return (
     <section aria-label="Analysis result" className="flex flex-col gap-6">
@@ -33,199 +73,246 @@ export function ResultPanel({ result }: ResultPanelProps) {
         </div>
       )}
 
-      {/* Top row: Performance + Overall Health Score */}
+      {/* Top row: Health Score gauge (full width on mobile, centered in its grid cell) */}
+      <div className="grid grid-cols-1 gap-4">
+        <InsightCard
+          title="Health Score"
+          icon={<GaugeIcon size={18} />}
+          tier={healthTier}
+          badge={
+            safeHealthScore !== null ? (
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${tierStyle(
+                  healthTier,
+                ).badge}`}
+              >
+                {healthScoreLabel(safeHealthScore)}
+              </span>
+            ) : null
+          }
+        >
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-8">
+            <HealthGauge
+              score={safeHealthScore}
+              label={safeHealthScore !== null ? healthScoreLabel(safeHealthScore) : undefined}
+            />
+            <div className="flex-1 text-sm text-ink-300">
+              <p className="text-base font-medium text-ink-100">
+                {safeHealthScore === null
+                  ? 'No health score available.'
+                  : safeHealthScore >= 80
+                    ? 'This endpoint is in great shape.'
+                    : safeHealthScore >= 50
+                      ? 'This endpoint could use a few improvements.'
+                      : 'This endpoint has serious problems to address.'}
+              </p>
+              <p className="mt-2 text-ink-400">
+                {safeIssues.length === 0
+                  ? 'No issues detected by the inspector.'
+                  : `${safeIssues.length} issue${safeIssues.length === 1 ? '' : 's'} detected: ${issueCounts.High} high, ${issueCounts.Medium} medium, ${issueCounts.Low} low.`}
+              </p>
+            </div>
+          </div>
+        </InsightCard>
+      </div>
+
+      {/* Middle row: Performance + Endpoint */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ResultCard
+        <InsightCard
           title="Performance"
-          subtitle="Speed and payload size, scored 0-100"
+          icon={<BoltIcon size={18} />}
+          tier={performanceTier}
           badge={
             safePerformanceScore !== null ? (
               <span
-                className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset ${healthScoreClasses(
-                  safePerformanceScore,
-                )}`}
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${tierStyle(
+                  performanceTier,
+                ).badge}`}
               >
                 Score {safePerformanceScore}
               </span>
             ) : null
           }
         >
-          <dl className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="stat-label">Response time</dt>
-              <dd className="stat-value">
-                {performance ? formatMs(performance.response_time_ms) : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="stat-label">Response size</dt>
-              <dd className="stat-value">
-                {performance ? formatBytes(performance.response_size) : '—'}
-              </dd>
-            </div>
-          </dl>
-        </ResultCard>
+          <div className="grid grid-cols-2 gap-3">
+            <StatTile
+              label="Response time"
+              value={performance ? formatMs(performance.response_time_ms) : '—'}
+              accent={tierStyle(performanceTier).text}
+            />
+            <StatTile
+              label="Response size"
+              value={performance ? formatBytes(performance.response_size) : '—'}
+              accent={tierStyle(performanceTier).text}
+            />
+          </div>
+        </InsightCard>
 
-        <ResultCard
-          title="Overall Health Score"
-          subtitle="Combined performance, headers and status"
+        <InsightCard
+          title="Endpoint"
+          icon={<ServerIcon size={18} />}
+          tier={tierForScore(endpoint && endpoint.status_code >= 200 && endpoint.status_code < 400 ? 100 : endpoint ? 40 : null)}
           badge={
-            safeHealthScore !== null ? (
+            endpoint ? (
               <span
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-semibold ring-1 ring-inset ${healthScoreClasses(
-                  safeHealthScore,
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${statusBadgeColor(
+                  endpoint.status_code,
                 )}`}
               >
-                <span aria-hidden className="text-xl leading-none">
-                  {safeHealthScore}
-                </span>
-                <span className="text-xs uppercase tracking-wider">
-                  {healthScoreLabel(safeHealthScore)}
-                </span>
+                {endpoint.status_code || '—'}
               </span>
             ) : null
           }
         >
-          {safeHealthScore !== null ? (
-            <div className="flex flex-col gap-3">
-              <div className="h-3 w-full overflow-hidden rounded-full bg-ink-900/80">
-                <div
-                  className={`h-full rounded-full transition-all duration-700 ${
-                    safeHealthScore >= 80
-                      ? 'bg-emerald-400'
-                      : safeHealthScore >= 50
-                        ? 'bg-amber-400'
-                        : 'bg-rose-400'
-                  }`}
-                  style={{ width: `${safeHealthScore}%` }}
-                  aria-label={`Health score ${safeHealthScore} of 100`}
-                />
-              </div>
-              <p className="text-xs text-ink-400">
-                {safeIssues.length === 0
-                  ? 'No issues detected by the inspector.'
-                  : `${safeIssues.length} issue${safeIssues.length === 1 ? '' : 's'} detected.`}
-              </p>
+          {endpoint ? (
+            <div className="grid grid-cols-2 gap-3">
+              <StatTile
+                label="Status"
+                value={endpoint.status_code || '—'}
+                accent={tierStyle(
+                  endpoint.status_code >= 200 && endpoint.status_code < 400 ? 'good' : 'problem',
+                ).text}
+              />
+              <StatTile
+                label="Redirected"
+                value={endpoint.redirected ? 'Yes' : 'No'}
+                accent={tierStyle(endpoint.redirected ? 'warning' : 'good').text}
+              />
             </div>
           ) : (
-            <p className="text-sm text-ink-400">No health score available.</p>
+            <p className="text-sm text-ink-400">No endpoint data available.</p>
           )}
-        </ResultCard>
+        </InsightCard>
       </div>
 
-      {/* Middle row: Headers + Response */}
+      {/* Response row: Response + Headers */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ResultCard
+        <InsightCard
+          title="Response"
+          icon={<CodeIcon size={18} />}
+          tier={
+            !response_insight
+              ? 'neutral'
+              : response_insight.is_empty
+                ? 'warning'
+                : response_insight.is_json
+                  ? 'good'
+                  : 'warning'
+          }
+        >
+          {response_insight ? (
+            <div className="grid grid-cols-3 gap-3">
+              <StatTile
+                label="JSON"
+                value={response_insight.is_json ? 'Yes' : 'No'}
+                accent={tierStyle(response_insight.is_json ? 'good' : 'problem').text}
+              />
+              <StatTile
+                label="Empty"
+                value={response_insight.is_empty ? 'Yes' : 'No'}
+                accent={tierStyle(response_insight.is_empty ? 'warning' : 'good').text}
+              />
+              <StatTile
+                label="Size"
+                value={`${response_insight.response_size_kb} KB`}
+                accent="text-ink-100"
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-ink-400">No response data.</p>
+          )}
+        </InsightCard>
+
+        <InsightCard
           title="Headers"
-          subtitle={missingHeaders.length === 0 ? 'All recommended headers present' : 'Recommended headers that are missing'}
+          icon={<LinkIcon size={18} />}
+          tier={missingHeaders.length === 0 ? 'good' : 'warning'}
+          badge={
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${tierStyle(
+                missingHeaders.length === 0 ? 'good' : 'warning',
+              ).badge}`}
+            >
+              {missingHeaders.length} missing
+            </span>
+          }
         >
           {missingHeaders.length === 0 ? (
-            <p className="text-sm text-emerald-300">✓ No missing recommended headers.</p>
+            <div className="flex items-center gap-2 text-sm text-emerald-200">
+              <CheckIcon size={16} />
+              <span>All recommended headers present.</span>
+            </div>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {missingHeaders.map((name) => (
                 <li key={name}>
-                  <span className="inline-flex items-center rounded-full bg-rose-500/20 px-3 py-1 text-xs font-mono font-semibold text-rose-200 ring-1 ring-inset ring-rose-500/50">
+                  <span className="inline-flex items-center rounded-full bg-rose-500/15 px-3 py-1 text-xs font-mono font-semibold text-rose-200 ring-1 ring-inset ring-rose-500/40">
                     {name}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-        </ResultCard>
-
-        <ResultCard
-          title="Response"
-          subtitle="Shape of the returned body"
-        >
-          <dl className="grid grid-cols-3 gap-4 text-sm">
-            <div>
-              <dt className="stat-label">JSON</dt>
-              <dd>
-                {response_insight ? (
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
-                      response_insight.is_json
-                        ? 'bg-emerald-500/20 text-emerald-200 ring-emerald-500/50'
-                        : 'bg-rose-500/20 text-rose-200 ring-rose-500/50'
-                    }`}
-                  >
-                    {response_insight.is_json ? 'Yes' : 'No'}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="stat-label">Empty</dt>
-              <dd>
-                {response_insight ? (
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
-                      response_insight.is_empty
-                        ? 'bg-amber-500/20 text-amber-200 ring-amber-500/50'
-                        : 'bg-emerald-500/20 text-emerald-200 ring-emerald-500/50'
-                    }`}
-                  >
-                    {response_insight.is_empty ? 'Yes' : 'No'}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="stat-label">Size</dt>
-              <dd className="stat-value">
-                {response_insight ? `${response_insight.response_size_kb} KB` : '—'}
-              </dd>
-            </div>
-            {endpoint && (
-              <div className="col-span-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-400">
-                <span>Status {endpoint.status_code || '—'}</span>
-                <span aria-hidden>·</span>
-                <span>
-                  {endpoint.redirected ? 'Redirected' : 'No redirect'}
-                </span>
-              </div>
-            )}
-          </dl>
-        </ResultCard>
+        </InsightCard>
       </div>
 
       {/* Issues card */}
-      <ResultCard
+      <InsightCard
         title="Issues"
-        subtitle={
-          safeIssues.length === 0
-            ? 'Inspector found no issues'
-            : `${safeIssues.length} finding${safeIssues.length === 1 ? '' : 's'}`
+        icon={<FlagIcon size={18} />}
+        tier={issuesTier}
+        badge={
+          <span
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${tierStyle(
+              issuesTier,
+            ).badge}`}
+          >
+            {safeIssues.length} {safeIssues.length === 1 ? 'issue' : 'issues'}
+          </span>
         }
       >
         {safeIssues.length === 0 ? (
-          <p className="text-sm text-emerald-300">✓ Endpoint looks healthy.</p>
+          <div className="flex items-center gap-2 text-sm text-emerald-200">
+            <CheckIcon size={16} />
+            <span>Endpoint looks healthy — no issues found.</span>
+          </div>
         ) : (
           <ul className="flex flex-col gap-3">
-            {safeIssues.map((issue, index) => (
-              <li
-                key={`${issue.title}-${index}`}
-                className="flex flex-col gap-2 rounded-xl border border-ink-700/60 bg-ink-900/40 p-4 sm:flex-row sm:items-start sm:gap-4"
-              >
-                <span
-                  className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${severityBadgeClasses(issue.severity)}`}
+            {safeIssues.map((issue, index) => {
+              const tier = tierForSeverity(issue.severity);
+              const style = tierStyle(tier);
+              return (
+                <li
+                  key={`${issue.title}-${index}`}
+                  className={`flex flex-col gap-3 rounded-xl border ${style.soft} p-4 sm:flex-row sm:items-start sm:gap-4`}
+                  style={{ borderColor: 'rgba(148, 163, 184, 0.18)' }}
                 >
-                  {issue.severity}
-                </span>
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink-50">{issue.title}</p>
-                  <p className="mt-1 text-sm text-ink-300">{issue.description}</p>
-                </div>
-              </li>
-            ))}
+                  <span
+                    className={`inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${style.soft} ${style.text} ring-1 ring-inset ring-ink-700/60`}
+                    aria-hidden
+                  >
+                    {severityIcon(issue.severity)}
+                  </span>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-ink-50">{issue.title}</p>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ring-inset ${severityBadgeClasses(
+                          issue.severity,
+                        )}`}
+                      >
+                        {severityIcon(issue.severity)}
+                        {issue.severity}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-ink-300">{issue.description}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </ResultCard>
+      </InsightCard>
 
       {/* Backwards-compatible raw views (Phase 1) */}
       <HeadersTable headers={result.headers} />
