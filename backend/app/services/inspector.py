@@ -9,10 +9,12 @@ from app.models.analyze import (
     HealthIssue,
     HeadersInsight,
     PerformanceInsight,
+    QualityInsight,
     ResponseInsight,
     SecurityInsight,
     Severity,
 )
+from app.services.quality import analyze_quality
 from app.services.security import analyze_security
 
 
@@ -275,8 +277,10 @@ def inspect_response(
     issues = _issues_from_findings(performance, headers_insight, response_insight, endpoint_info)
     health_score = _score_from_insights(performance, issues)
     security: SecurityInsight | None = None
+    quality: QualityInsight | None = None
     if url:
         security = analyze_security(url=url, headers=response.headers, body=response.body)
+    quality = analyze_quality(body=response.body, status_code=response.status_code)
 
     # Build a new instance so we never mutate the caller's object.
     return response.model_copy(
@@ -288,5 +292,6 @@ def inspect_response(
             "health_score": health_score,
             "issues": issues,
             "security": security,
+            "quality": quality,
         }
     )

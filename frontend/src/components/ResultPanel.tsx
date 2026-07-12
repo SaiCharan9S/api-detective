@@ -4,6 +4,7 @@ import { HealthGauge } from './HealthGauge';
 import { HeadersTable } from './HeadersTable';
 import { BodyView } from './BodyView';
 import { SecuritySection } from './SecuritySection';
+import { QualitySection } from './QualitySection';
 import { formatBytes, formatMs, statusBadgeColor } from '../utils/format';
 import {
   healthScoreLabel,
@@ -22,6 +23,7 @@ import {
   LinkIcon,
   ServerIcon,
   ShieldIcon,
+  SparkleIcon,
   XIcon,
 } from './icons';
 import type { AnalyzeResponse, HealthIssue, Severity } from '../types/analyze';
@@ -331,6 +333,23 @@ export function ResultPanel({ result }: ResultPanelProps) {
           </div>
         </div>
         <SecuritySection result={result} />
+      </div>
+
+      {/* API Quality section — Phase 4 inspector output */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3 px-1">
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-200 ring-1 ring-inset ring-violet-500/30"
+            aria-hidden
+          >
+            <SparkleIcon size={18} />
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold text-ink-50">API Quality</h2>
+            <p className="text-xs text-ink-400">Pagination, naming, validation, duplicates, status and error structure.</p>
+          </div>
+        </div>
+        <QualitySection result={result} />
       </div>
 
       {/* Backwards-compatible raw views (Phase 1) */}

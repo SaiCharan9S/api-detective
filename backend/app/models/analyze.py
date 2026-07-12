@@ -98,6 +98,75 @@ class SecurityInsight(BaseModel):
     issues: list[HealthIssue] = Field(default_factory=list)
 
 
+class PaginationInsight(BaseModel):
+    """Pagination indicators detected in the response body.
+
+    Only the *names* of detected fields are returned.
+    """
+
+    has_pagination: bool = False
+    detected_fields: list[str] = Field(default_factory=list)
+    style: str | None = None  # e.g. "offset/limit", "page-based", "cursor"
+
+
+class NamingInsight(BaseModel):
+    """Field-naming convention consistency."""
+
+    style: str | None = None  # "snake_case", "camelCase", "kebab-case" or null
+    consistent: bool = True
+    total_fields: int = 0
+
+
+class ValidationInsight(BaseModel):
+    """Validation hints: error lists, field-error maps, etc."""
+
+    has_validation: bool = False
+    detected_fields: list[str] = Field(default_factory=list)
+
+
+class DuplicateFieldInsight(BaseModel):
+    """Detection of duplicate / suspicious / null-only fields in the payload."""
+
+    empty_objects: int = 0
+    empty_arrays: int = 0
+    null_fields: int = 0
+    duplicate_keys: list[str] = Field(default_factory=list)
+
+
+class StatusCodeInsight(BaseModel):
+    """Status-code analysis."""
+
+    status_code: int
+    category: str  # "success" | "redirect" | "client_error" | "server_error" | "info" | "unreachable"
+    appropriate: bool = True
+    note: str | None = None
+
+
+class ErrorStructureInsight(BaseModel):
+    """Whether the error body uses a consistent schema.
+
+    Only the *names* of fields present are reported; values are not stored.
+    """
+
+    is_error: bool
+    present_fields: list[str] = Field(default_factory=list)
+    expected_fields: list[str] = Field(default_factory=list)
+    consistent: bool = True
+
+
+class QualityInsight(BaseModel):
+    """API design quality summary for the analyzed endpoint."""
+
+    score: int = Field(..., ge=0, le=100)
+    pagination: PaginationInsight = Field(default_factory=PaginationInsight)
+    naming: NamingInsight = Field(default_factory=NamingInsight)
+    validation: ValidationInsight = Field(default_factory=ValidationInsight)
+    duplicates: DuplicateFieldInsight = Field(default_factory=DuplicateFieldInsight)
+    status_code: StatusCodeInsight | None = None
+    error_structure: ErrorStructureInsight | None = None
+    issues: list[HealthIssue] = Field(default_factory=list)
+
+
 class AnalyzeResponse(BaseModel):
     """Response payload returned by the analyze endpoint.
 
@@ -127,3 +196,4 @@ class AnalyzeResponse(BaseModel):
     health_score: int | None = None
     issues: list[HealthIssue] = Field(default_factory=list)
     security: SecurityInsight | None = None
+    quality: QualityInsight | None = None

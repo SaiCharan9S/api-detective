@@ -66,6 +66,63 @@ export interface SecurityInsight {
   issues: HealthIssue[];
 }
 
+export interface PaginationInsight {
+  has_pagination: boolean;
+  detected_fields: string[];
+  style: string | null;
+}
+
+export interface NamingInsight {
+  style: string | null;
+  consistent: boolean;
+  total_fields: number;
+}
+
+export interface ValidationInsight {
+  has_validation: boolean;
+  detected_fields: string[];
+}
+
+export interface DuplicateFieldInsight {
+  empty_objects: number;
+  empty_arrays: number;
+  null_fields: number;
+  duplicate_keys: string[];
+}
+
+export type StatusCodeCategory =
+  | 'info'
+  | 'success'
+  | 'redirect'
+  | 'client_error'
+  | 'server_error'
+  | 'unreachable';
+
+export interface StatusCodeInsight {
+  status_code: number;
+  category: StatusCodeCategory;
+  appropriate: boolean;
+  note: string | null;
+}
+
+export interface ErrorStructureInsight {
+  is_error: boolean;
+  present_fields: string[];
+  expected_fields: string[];
+  consistent: boolean;
+}
+
+export interface QualityInsight {
+  score: number;
+  pagination: PaginationInsight;
+  naming: NamingInsight;
+  validation: ValidationInsight;
+  duplicates: DuplicateFieldInsight;
+  status_code: StatusCodeInsight | null;
+  error_structure: ErrorStructureInsight | null;
+  issues: HealthIssue[];
+}
+
 export interface AnalyzeResponse {
   // --- Phase 1: raw capture (unchanged) ---
   status_code: number;
@@ -87,6 +144,7 @@ export interface AnalyzeResponse {
 
   // --- Phase 3: security inspector output ---
   security?: SecurityInsight;
+  quality?: QualityInsight;
 }
 
 export interface AnalyzeApiError {
