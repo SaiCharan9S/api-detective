@@ -10,6 +10,7 @@ import httpx
 
 from app.core.config import settings
 from app.models.analyze import AnalyzeResponse, ErrorDetail
+from app.services.inspector import inspect_response
 
 
 def _ensure_http_scheme(url: str) -> str:
@@ -64,24 +65,28 @@ async def analyze_url(url: str) -> AnalyzeResponse:
         try:
             response = await client.get(cleaned_url)
         except httpx.TimeoutException as exc:
-            return AnalyzeResponse(
-                status_code=0,
-                response_time_ms=round((time.perf_counter() - start) * 1000, 2),
-                headers={},
-                body=None,
-                content_type="",
-                response_size=0,
-                error=ErrorDetail(message=f"Request timed out: {exc}", type="timeout"),
+            return inspect_response(
+                AnalyzeResponse(
+                    status_code=0,
+                    response_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                    headers={},
+                    body=None,
+                    content_type="",
+                    response_size=0,
+                    error=ErrorDetail(message=f"Request timed out: {exc}", type="timeout"),
+                )
             )
         except httpx.RequestError as exc:
-            return AnalyzeResponse(
-                status_code=0,
-                response_time_ms=round((time.perf_counter() - start) * 1000, 2),
-                headers={},
-                body=None,
-                content_type="",
-                response_size=0,
-                error=ErrorDetail(message=str(exc), type="request_error"),
+            return inspect_response(
+                AnalyzeResponse(
+                    status_code=0,
+                    response_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                    headers={},
+                    body=None,
+                    content_type="",
+                    response_size=0,
+                    error=ErrorDetail(message=str(exc), type="request_error"),
+                )
             )
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
 
@@ -95,12 +100,14 @@ async def analyze_url(url: str) -> AnalyzeResponse:
     else:
         body = _parse_body(raw_content, content_type)
 
-    return AnalyzeResponse(
-        status_code=response.status_code,
-        response_time_ms=elapsed_ms,
-        headers={k: v for k, v in response.headers.items()},
-        body=body,
-        content_type=content_type,
-        response_size=response_size,
-        error=None,
+    return inspect_response(
+        AnalyzeResponse(
+            status_code=response.status_code,
+            response_time_ms=elapsed_ms,
+            headers={k: v for k, v in response.headers.items()},
+            body=body,
+            content_type=content_type,
+            response_size=response_size,
+            error=None,
+        )
     )

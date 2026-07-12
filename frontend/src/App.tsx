@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { AnalyzeForm } from './components/AnalyzeForm';
 import { ResultPanel } from './components/ResultPanel';
 import { ErrorBanner } from './components/ErrorBanner';
+import { Skeleton } from './components/Skeleton';
 import { useAnalyze } from './hooks/useAnalyze';
 import { isValidUrl } from './utils/validation';
 import type { AnalyzeResponse } from './types/analyze';
@@ -36,9 +37,47 @@ function App() {
       {(validationError || error) && <ErrorBanner message={validationError ?? error ?? ''} />}
 
       {isLoading && (
-        <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-ink-700 border-t-sky-400" />
-          <span className="sr-only">Analyzing API endpoint</span>
+        <div role="status" aria-live="polite" className="flex flex-col gap-6">
+          <div className="flex items-center gap-3 text-sm text-ink-300">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-ink-700 border-t-sky-400" />
+            <span>Probing the endpoint…</span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="card flex flex-col gap-3">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-10 w-24" />
+              <div className="grid grid-cols-2 gap-3">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            </div>
+            <div className="card flex flex-col gap-3">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-12 w-32" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+            <div className="card flex flex-col gap-3">
+              <Skeleton className="h-4 w-24" />
+              <div className="flex flex-wrap gap-2">
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="h-6 w-28" />
+              </div>
+            </div>
+            <div className="card flex flex-col gap-3">
+              <Skeleton className="h-4 w-24" />
+              <div className="grid grid-cols-3 gap-3">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            </div>
+          </div>
+          <div className="card flex flex-col gap-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
         </div>
       )}
 
