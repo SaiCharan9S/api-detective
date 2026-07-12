@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: radial-gradient(ellipse at top, rgba(56, 189, 248, 0.08), transparent 60%),
+      #0f172a;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-ink-700/60 bg-ink-800/70 p-6 shadow-xl shadow-black/20 backdrop-blur;
+  }
+
+  .stat-label {
+    @apply text-xs uppercase tracking-wider text-ink-400;
+  }
+
+  .stat-value {
+    @apply mt-1 text-2xl font-semibold text-ink-50;
+  }
+}
