@@ -65,6 +65,39 @@ class HealthIssue(BaseModel):
     description: str
 
 
+class CorsInsight(BaseModel):
+    """CORS-related header presence.
+
+    Only the *key names* are reported, never their values, so the inspector
+    can safely be used against third-party endpoints.
+    """
+
+    allow_origin: str | None = None
+    allow_methods: str | None = None
+    allow_headers: str | None = None
+    allow_credentials: str | None = None
+    expose_headers: str | None = None
+    max_age: str | None = None
+
+
+class SecurityInsight(BaseModel):
+    """Security posture summary for the analyzed endpoint.
+
+    Only the *names* of sensitive / leaky keys are returned, never the
+    underlying values, to keep the inspector safe to use against any
+    third-party API.
+    """
+
+    score: int = Field(..., ge=0, le=100)
+    https: bool
+    missing_headers: list[str] = Field(default_factory=list)
+    cors: CorsInsight = Field(default_factory=CorsInsight)
+    technology_leaks: list[str] = Field(default_factory=list)
+    sensitive_fields: list[str] = Field(default_factory=list)
+    authentication: bool = False
+    issues: list[HealthIssue] = Field(default_factory=list)
+
+
 class AnalyzeResponse(BaseModel):
     """Response payload returned by the analyze endpoint.
 
@@ -93,3 +126,4 @@ class AnalyzeResponse(BaseModel):
     endpoint_info: EndpointInfo | None = Field(default=None, alias="endpoint")
     health_score: int | None = None
     issues: list[HealthIssue] = Field(default_factory=list)
+    security: SecurityInsight | None = None

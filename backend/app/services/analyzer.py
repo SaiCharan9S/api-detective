@@ -74,7 +74,8 @@ async def analyze_url(url: str) -> AnalyzeResponse:
                     content_type="",
                     response_size=0,
                     error=ErrorDetail(message=f"Request timed out: {exc}", type="timeout"),
-                )
+                ),
+                url=cleaned_url,
             )
         except httpx.RequestError as exc:
             return inspect_response(
@@ -86,7 +87,8 @@ async def analyze_url(url: str) -> AnalyzeResponse:
                     content_type="",
                     response_size=0,
                     error=ErrorDetail(message=str(exc), type="request_error"),
-                )
+                ),
+                url=cleaned_url,
             )
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
 
@@ -109,5 +111,6 @@ async def analyze_url(url: str) -> AnalyzeResponse:
             content_type=content_type,
             response_size=response_size,
             error=None,
-        )
+        ),
+        url=cleaned_url,
     )

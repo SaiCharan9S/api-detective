@@ -3,6 +3,7 @@ import { InsightCard, StatTile } from './InsightCard';
 import { HealthGauge } from './HealthGauge';
 import { HeadersTable } from './HeadersTable';
 import { BodyView } from './BodyView';
+import { SecuritySection } from './SecuritySection';
 import { formatBytes, formatMs, statusBadgeColor } from '../utils/format';
 import {
   healthScoreLabel,
@@ -20,6 +21,7 @@ import {
   GaugeIcon,
   LinkIcon,
   ServerIcon,
+  ShieldIcon,
   XIcon,
 } from './icons';
 import type { AnalyzeResponse, HealthIssue, Severity } from '../types/analyze';
@@ -313,6 +315,23 @@ export function ResultPanel({ result }: ResultPanelProps) {
           </ul>
         )}
       </InsightCard>
+
+      {/* Security section — Phase 3 inspector output */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3 px-1">
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-200 ring-1 ring-inset ring-sky-500/30"
+            aria-hidden
+          >
+            <ShieldIcon size={18} />
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold text-ink-50">Security</h2>
+            <p className="text-xs text-ink-400">HTTPS, headers, CORS, technology leaks and sensitive data.</p>
+          </div>
+        </div>
+        <SecuritySection result={result} />
+      </div>
 
       {/* Backwards-compatible raw views (Phase 1) */}
       <HeadersTable headers={result.headers} />

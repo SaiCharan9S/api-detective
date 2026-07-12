@@ -10,8 +10,10 @@ from app.models.analyze import (
     HeadersInsight,
     PerformanceInsight,
     ResponseInsight,
+    SecurityInsight,
     Severity,
 )
+from app.services.security import analyze_security
 
 
 # Headers we expect on a healthy, well-behaved public API.
@@ -257,7 +259,11 @@ def _score_from_insights(
     return int(round(max(0, min(100, raw))))
 
 
-def inspect_response(response: AnalyzeResponse) -> AnalyzeResponse:
+def inspect_response(
+    response: AnalyzeResponse,
+    *,
+    url: str = "",
+) -> AnalyzeResponse:
     """Return ``response`` enriched with the Phase 2 inspector fields.
 
     The original fields are kept untouched so the existing UI keeps working.
@@ -268,6 +274,9 @@ def inspect_response(response: AnalyzeResponse) -> AnalyzeResponse:
     endpoint_info = _compute_endpoint_info(response)
     issues = _issues_from_findings(performance, headers_insight, response_insight, endpoint_info)
     health_score = _score_from_insights(performance, issues)
+    security: SecurityInsight | None = None
+    if url:
+        security = analyze_security(url=url, headers=response.headers, body=response.body)
 
     # Build a new instance so we never mutate the caller's object.
     return response.model_copy(
@@ -278,5 +287,6 @@ def inspect_response(response: AnalyzeResponse) -> AnalyzeResponse:
             "endpoint_info": endpoint_info,
             "health_score": health_score,
             "issues": issues,
+            "security": security,
         }
     )
